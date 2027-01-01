@@ -1,0 +1,50 @@
+name: Build OpenMusic SwiftUI IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip SwiftUI project
+        run: unzip -o OpenMusicSwiftUI-iOS.zip
+
+      - name: Install XcodeGen & generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Resolve Swift Packages
+        run: xcodebuild -resolvePackageDependencies -project OpenMusicNative.xcodeproj -scheme OpenMusicNative
+
+      - name: Build unsigned Release .app
+        run: |
+          xcodebuild \
+            -project OpenMusicNative.xcodeproj \
+            -scheme OpenMusicNative \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          rm -rf Payload OpenMusicNative-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/OpenMusicNative.app Payload/
+          zip -r -y OpenMusicNative-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenMusicNative-SwiftUI-unsigned-ipa
+          path: OpenMusicNative-unsigned.ipa
+          retention-days: 14
